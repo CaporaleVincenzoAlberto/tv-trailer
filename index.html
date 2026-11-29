@@ -21,18 +21,23 @@
       videoId: id, width: '100%', height: '100%',
       playerVars: { mute: muted ? 1 : 0, autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
       events: {
-        onReady: function (e) { if (muted) e.target.mute(); e.target.playVideo(); tell({ state: 'ready' }); },
+        onReady: function (e) { if (muted) e.target.mute(); if (pending) { e.target.loadVideoById(pending); pending = ''; } else if (id) e.target.playVideo(); tell({ state: 'ready' }); },
         onStateChange: function (e) { tell({ state: e.data }); },
         onError: function (e) { tell({ error: e.data }); }
       }
     });
   };
+  // idle=1: the app keeps this page loaded in advance and sends { cmd: 'load', v } / { cmd: 'stop' } (instant previews)
+  var pending = '';
   addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.cmd === 'load') { var v = String(d.v || '').replace(/[^\w-]/g, ''); if (player && player.loadVideoById) { if (muted) player.mute(); player.loadVideoById(v); } else pending = v; return; }
+    if (d.cmd === 'stop') { pending = ''; if (player && player.stopVideo) player.stopVideo(); return; }
     if (!player || !player.getPlayerState) return;
     if (e.data === 'pause' || (e.data === 'toggle' && player.getPlayerState() === 1)) player.pauseVideo();
     else if (e.data === 'play' || e.data === 'toggle') player.playVideo();
   });
-  if (!id) tell({ error: 'no id' });
+  if (!id && qs.get('idle') !== '1') tell({ error: 'no id' });
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
