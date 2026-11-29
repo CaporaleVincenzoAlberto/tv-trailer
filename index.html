@@ -12,6 +12,10 @@
   /* transparent cover: the TV pointer never reaches the player, so YouTube's hover controls (pause icon, title,
      "Altri video") are not drawn over the trailer */
   #cover { position: absolute; inset: 0; z-index: 2; }
+  /* black curtain over the first 3.5 s of every video: YouTube always shows its pause icon and shading at the start
+     of an embedded video (seen on the TV), then hides them; the curtain fades out once they are gone */
+  #curtain { position: absolute; inset: 0; z-index: 3; background: #000; transition: opacity .6s ease; }
+  #curtain.off { opacity: 0; }
 </style>
 </head>
 <body>
@@ -20,12 +24,28 @@
      Talks to the app with postMessage: receives "toggle" / "play" / "pause", sends { state } and { error }. -->
 <div id="p"></div>
 <div id="cover"></div>
+<div id="curtain"></div>
 <script>
   var qs = new URLSearchParams(location.search), muted = qs.get('m') === '1'; // m=1: silent preview
   var id = (qs.get('v') || '').replace(/[^\w-]/g, '');
   var player, tell = function (m) { if (parent !== window) parent.postMessage(m, '*'); };
   // automatic subtitles off: an empty track plus unloading the module (each alone was not enough on the TV)
   var noCaptions = function () { try { player.setOption('captions', 'track', {}); player.unloadModule('captions'); player.unloadModule('cc'); } catch (err) { /* no captions */ } };
+  // Curtain: the video plays hidden (and silent) while YouTube's start-up controls are on screen, then it restarts
+  // from the beginning, with sound if wanted, and the curtain fades out; the app is told { state: 'visible' }.
+  var curtain = document.getElementById('curtain'), revealT = 0, revealed = false;
+  var hideVideo = function () { revealed = false; clearTimeout(revealT); revealT = 0; curtain.classList.remove('off'); };
+  var onPlaying = function () {
+    if (revealed || revealT) return;
+    player.mute();
+    revealT = setTimeout(function () {
+      revealT = 0; revealed = true;
+      player.seekTo(0, true);
+      if (!muted) player.unMute();
+      curtain.classList.add('off');
+      tell({ state: 'visible' });
+    }, 3500);
+  };
   window.onYouTubeIframeAPIReady = function () {
     player = new YT.Player('p', {
       videoId: id, width: '100%', height: '100%',
@@ -34,7 +54,7 @@
         onApiChange: function () { noCaptions(); },
         // no explicit playVideo(): autoplay starts it, and the API call made YouTube show its controls for a few seconds
         onReady: function (e) { if (muted) e.target.mute(); if (pending) { e.target.loadVideoById(pending); pending = ''; } tell({ state: 'ready' }); },
-        onStateChange: function (e) { if (e.data === 1) noCaptions(); tell({ state: e.data }); },
+        onStateChange: function (e) { if (e.data === 1) { noCaptions(); onPlaying(); } tell({ state: e.data }); },
         onError: function (e) { tell({ error: e.data }); }
       }
     });
@@ -43,8 +63,8 @@
   var pending = '';
   addEventListener('message', function (e) {
     var d = e.data || {};
-    if (d.cmd === 'load') { var v = String(d.v || '').replace(/[^\w-]/g, ''); if (player && player.loadVideoById) { if (muted) player.mute(); player.loadVideoById(v); } else pending = v; return; }
-    if (d.cmd === 'stop') { pending = ''; if (player && player.stopVideo) player.stopVideo(); return; }
+    if (d.cmd === 'load') { hideVideo(); var v = String(d.v || '').replace(/[^\w-]/g, ''); if (player && player.loadVideoById) { if (muted) player.mute(); player.loadVideoById(v); } else pending = v; return; }
+    if (d.cmd === 'stop') { hideVideo(); pending = ''; if (player && player.stopVideo) player.stopVideo(); return; }
     if (!player || !player.getPlayerState) return;
     if (e.data === 'pause' || (e.data === 'toggle' && player.getPlayerState() === 1)) player.pauseVideo();
     else if (e.data === 'play' || e.data === 'toggle') player.playVideo();
