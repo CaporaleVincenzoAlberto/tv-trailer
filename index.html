@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Trailer</title>
+<style>html, body { margin: 0; height: 100%; background: #000; overflow: hidden; } #p, iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }</style>
+</head>
+<body>
+<!-- Full-screen YouTube player for the IPTV app on the TV: the app runs from file:// and YouTube refuses embeds
+     without a web origin (error 153), so the app frames this page. Usage: ?v=<YouTube id>.
+     Talks to the app with postMessage: receives "toggle" / "play" / "pause", sends { state } and { error }. -->
+<div id="p"></div>
+<script>
+  var id = (new URLSearchParams(location.search).get('v') || '').replace(/[^\w-]/g, '');
+  var player, tell = function (m) { if (parent !== window) parent.postMessage(m, '*'); };
+  window.onYouTubeIframeAPIReady = function () {
+    player = new YT.Player('p', {
+      videoId: id, width: '100%', height: '100%',
+      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
+      events: {
+        onReady: function (e) { e.target.playVideo(); tell({ state: 'ready' }); },
+        onStateChange: function (e) { tell({ state: e.data }); },
+        onError: function (e) { tell({ error: e.data }); }
+      }
+    });
+  };
+  addEventListener('message', function (e) {
+    if (!player || !player.getPlayerState) return;
+    if (e.data === 'pause' || (e.data === 'toggle' && player.getPlayerState() === 1)) player.pauseVideo();
+    else if (e.data === 'play' || e.data === 'toggle') player.playVideo();
+  });
+  if (!id) tell({ error: 'no id' });
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
