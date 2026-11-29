@@ -13,14 +13,15 @@
      Talks to the app with postMessage: receives "toggle" / "play" / "pause", sends { state } and { error }. -->
 <div id="p"></div>
 <script>
-  var id = (new URLSearchParams(location.search).get('v') || '').replace(/[^\w-]/g, '');
+  var qs = new URLSearchParams(location.search), muted = qs.get('m') === '1'; // m=1: silent preview
+  var id = (qs.get('v') || '').replace(/[^\w-]/g, '');
   var player, tell = function (m) { if (parent !== window) parent.postMessage(m, '*'); };
   window.onYouTubeIframeAPIReady = function () {
     player = new YT.Player('p', {
       videoId: id, width: '100%', height: '100%',
-      playerVars: { autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
+      playerVars: { mute: muted ? 1 : 0, autoplay: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, fs: 0, disablekb: 1 },
       events: {
-        onReady: function (e) { e.target.playVideo(); tell({ state: 'ready' }); },
+        onReady: function (e) { if (muted) e.target.mute(); e.target.playVideo(); tell({ state: 'ready' }); },
         onStateChange: function (e) { tell({ state: e.data }); },
         onError: function (e) { tell({ error: e.data }); }
       }
