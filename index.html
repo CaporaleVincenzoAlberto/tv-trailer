@@ -31,17 +31,14 @@
   var player, tell = function (m) { if (parent !== window) parent.postMessage(m, '*'); };
   // automatic subtitles off: an empty track plus unloading the module (each alone was not enough on the TV)
   var noCaptions = function () { try { player.setOption('captions', 'track', {}); player.unloadModule('captions'); player.unloadModule('cc'); } catch (err) { /* no captions */ } };
-  // Curtain: the video plays hidden (and silent) while YouTube's start-up controls are on screen, then it restarts
-  // from the beginning, with sound if wanted, and the curtain fades out; the app is told { state: 'visible' }.
+  // Curtain: the picture stays hidden while YouTube's start-up controls are on screen (sound already plays), then the
+  // curtain fades out and the app is told { state: 'visible' }. No seek back to 0: seeking shows the controls again.
   var curtain = document.getElementById('curtain'), revealT = 0, revealed = false;
   var hideVideo = function () { revealed = false; clearTimeout(revealT); revealT = 0; curtain.classList.remove('off'); };
   var onPlaying = function () {
     if (revealed || revealT) return;
-    player.mute();
     revealT = setTimeout(function () {
       revealT = 0; revealed = true;
-      player.seekTo(0, true);
-      if (!muted) player.unMute();
       curtain.classList.add('off');
       tell({ state: 'visible' });
     }, 3500);
