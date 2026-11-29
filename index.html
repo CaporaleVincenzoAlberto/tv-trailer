@@ -33,15 +33,17 @@
   var noCaptions = function () { try { player.setOption('captions', 'track', {}); player.unloadModule('captions'); player.unloadModule('cc'); } catch (err) { /* no captions */ } };
   // Curtain: the picture stays hidden while YouTube's start-up controls are on screen (sound already plays), then the
   // curtain fades out and the app is told { state: 'visible' }. No seek back to 0: seeking shows the controls again.
-  var curtain = document.getElementById('curtain'), revealT = 0, revealed = false;
-  var hideVideo = function () { revealed = false; clearTimeout(revealT); revealT = 0; curtain.classList.remove('off'); };
+  // Only for the silent previews (m=1): the full trailer shows at once, controls included (user's choice).
+  var curtain = document.getElementById('curtain'), revealT = 0, revealed = false, DELAY = muted ? 3500 : 0;
+  if (!muted) curtain.classList.add('off');
+  var hideVideo = function () { revealed = false; clearTimeout(revealT); revealT = 0; if (muted) curtain.classList.remove('off'); };
   var onPlaying = function () {
     if (revealed || revealT) return;
     revealT = setTimeout(function () {
       revealT = 0; revealed = true;
       curtain.classList.add('off');
       tell({ state: 'visible' });
-    }, 3500);
+    }, DELAY);
   };
   window.onYouTubeIframeAPIReady = function () {
     player = new YT.Player('p', {
