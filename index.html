@@ -34,7 +34,7 @@
   // Curtain: the picture stays hidden while YouTube's start-up controls are on screen (sound already plays), then the
   // curtain fades out and the app is told { state: 'visible' }. No seek back to 0: seeking shows the controls again.
   // Only for the silent previews (m=1): the full trailer shows at once, controls included (user's choice).
-  var curtain = document.getElementById('curtain'), revealT = 0, revealed = false, DELAY = muted ? 3500 : 0;
+  var curtain = document.getElementById('curtain'), revealT = 0, revealed = false, DELAY = muted ? 5000 : 0; // 5 s: at 3.5 s the pause icon was still fading out (seen by the user)
   if (!muted) curtain.classList.add('off');
   var hideVideo = function () { revealed = false; clearTimeout(revealT); revealT = 0; if (muted) curtain.classList.remove('off'); };
   var onPlaying = function () {
